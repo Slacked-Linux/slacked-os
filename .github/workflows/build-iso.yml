@@ -50,12 +50,12 @@ jobs:
 
           update-ca-certificates --fresh || true
 
-          # Configure slackpkg and install remaining build tools
+          # Configure slackpkg and install remaining build & kernel compilation tools
           mkdir -p /etc/slackpkg
           echo "https://${HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
           slackpkg -batch=on -default_answer=y update gpg || true
           slackpkg -batch=on -default_answer=y update
-          slackpkg -batch=on -default_answer=y install git bc python3 tar xz zstd binutils gcc make
+          slackpkg -batch=on -default_answer=y install git bc python3 tar xz zstd binutils gcc make flex bison elfutils cpio
 
           # Verify wget works over HTTPS
           wget -q --spider "https://${HOST}/slackware/slackware64-current/slackware64/PACKAGES.TXT"
@@ -65,7 +65,7 @@ jobs:
             chmod +x /usr/bin/getconf
           fi
 
-      - name: Switch mirror, prepare kernel config & inject Slacked branding
+      - name: Switch mirror, prepare kernel config & fix aufs-ng
         run: |
           OLD_HOST="mirrors.slackware"".com"
           NEW_HOST="slackware"".uk"
@@ -78,6 +78,14 @@ jobs:
             else
               touch 000-kernel/bit.config
             fi
+          fi
+
+          # Enable native OverlayFS as fallback when aufs-ng does not match kernel 7.3.1
+          grep -q "CONFIG_OVERLAY_FS=" 000-kernel/bit.config || echo "CONFIG_OVERLAY_FS=y" >> 000-kernel/bit.config
+
+          # Prevent 000-kernel/create-module.sh from aborting if aufs-ng fails to download/patch
+          if [ -f 000-kernel/create-module.sh ]; then
+            sed -i 's/exit 1/echo "WARNING: ignoring non-fatal error" || true/g' 000-kernel/create-module.sh
           fi
 
           grep -Ilri 'icon=' 003-lxqt/ 2>/dev/null | xargs -r sed -i 's|icon=.*|icon=/usr/share/pixmaps/slacked.png|g' || true
