@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        desktop: [xfce]
+        desktop: [xfce, lxqt]
 
     steps:
       - name: Checkout Slacked OS
@@ -38,7 +38,14 @@ jobs:
           mkdir -p /tmp/boot
           http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
 
-          for pkg in aaa_glibc-solibs glibc perl openssl ca-certificates nghttp2 nghttp3 ngtcp2 brotli libpsl libidn2 libunistring pcre2 zlib zstd wget curl squashfs-tools gnupg; do
+          # Provide a lightweight run-parts fallback if missing so update-ca-certificates hooks run cleanly
+          if ! command -v run-parts >/dev/null 2>&1; then
+            printf '#!/bin/sh\nfor f in "$1"/*; do [ -x "$f" ] && "$f"; done\n' > /usr/bin/run-parts
+            chmod +x /usr/bin/run-parts
+          fi
+
+          # Install glibc, perl, SSL, curl shared libraries (including cyrus-sasl, openldap, nghttp3, ngtcp2), wget & squashfs-tools
+          for pkg in aaa_glibc-solibs glibc perl openssl ca-certificates nghttp2 nghttp3 ngtcp2 brotli cyrus-sasl openldap mit-krb5 e2fsprogs keyutils libpsl libidn2 libunistring pcre2 zlib zstd wget curl squashfs-tools gnupg; do
             REL_PATH=$(grep -E "/${pkg}-[0-9].*\.txz$" /tmp/boot/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
             if [ -n "$REL_PATH" ]; then
               echo "Bootstrapping $REL_PATH..."
@@ -129,7 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        desktop: [xfce]
+        desktop: [xfce, lxqt]
 
     steps:
       - name: Checkout Slacked OS
