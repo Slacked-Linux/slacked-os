@@ -10,25 +10,25 @@ jobs:
   rebrand:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Replace PorteuX branding with Slacked OS
         run: |
-          # Rename porteux folders and files
-          find . -depth -not -path '*/.*' -name '*porteux*' | while read -r path; do
-            newpath=$(echo "$path" | sed 's/porteux/slacked/g')
+          # Rename porteux folders and files (case-insensitive)
+          find . -depth -not -path '*/.*' -iname '*porteux*' | while read -r path; do
+            newpath=$(echo "$path" | sed -e 's/PorteuX/Slacked/g' -e 's/PORTEUX/SLACKED/g' -e 's/porteux/slacked/g')
             if [ "$path" != "$newpath" ]; then
               mv "$path" "$newpath"
             fi
           done
 
-          # Replace text strings ONLY in plain-text files (skips binaries/images)
-          grep -Ilr --exclude-dir='.git' 'porteux' . | xargs -r sed -i \
+          # Replace text strings ONLY in plain-text files (never fails if 0 matches)
+          grep -Ilri --exclude-dir='.git' 'porteux' . | xargs -r sed -i \
             -e 's/PorteuX/Slacked OS/g' \
             -e 's/PORTEUX/SLACKED/g' \
-            -e 's/porteux/slacked/g'
+            -e 's/porteux/slacked/g' || true
 
           # Install slacked.png into core system pixmaps
           if [ -f slacked.png ]; then
