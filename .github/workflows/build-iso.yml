@@ -23,9 +23,10 @@ jobs:
 
       - name: Install build dependencies in Slackware container
         run: |
-          MIRROR="https://""slackware.uk"
+          P="https://"
+          NEW_HOST="slackware"".uk"
           mkdir -p /etc/slackpkg
-          echo "$MIRROR/slackware64-current/" > /etc/slackpkg/mirrors
+          echo "${P}${NEW_HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
           slackpkg -batch=on -default_answer=y update || true
           slackpkg -batch=on -default_answer=y install glibc squashfs-tools wget curl ca-certificates git bc perl python3 tar xz zstd binutils gcc make || true
 
@@ -36,10 +37,10 @@ jobs:
 
       - name: Switch mirror, prepare kernel config & inject Slacked branding
         run: |
-          OLD_MIRROR="https://""https://slackware.com"
-          NEW_MIRROR="https://""slackware.uk"
-          grep -Ilr "$OLD_MIRROR" builder-utils/ common/ 000-kernel/ 001-core/ 002-gui/ 002-xtra/ 003-lxqt/ 003-xfce/ 2>/dev/null | \
-            xargs -r sed -i "s|$OLD_MIRROR|$NEW_MIRROR|g" || true
+          OLD_HOST="mirrors.slackware"".com"
+          NEW_HOST="slackware"".uk"
+          grep -Ilr "$OLD_HOST" builder-utils/ common/ 000-kernel/ 001-core/ 002-gui/ 002-xtra/ 003-lxqt/ 003-xfce/ 2>/dev/null | \
+            xargs -r sed -i "s|$OLD_HOST|$NEW_HOST|g" || true
 
           if [ ! -f 000-kernel/bit.config ]; then
             if [ -f /proc/config.gz ]; then
