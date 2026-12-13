@@ -26,7 +26,6 @@ jobs:
           HOST="slackware"".uk"
           BASE="/slackware/slackware64-current/slackware64"
 
-          # Helper function to download any file over HTTP using pure bash /dev/tcp
           http_get() {
             local path="$1"
             local out="$2"
@@ -39,7 +38,6 @@ jobs:
           mkdir -p /tmp/boot
           http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
 
-          # Download and install wget + SSL/TLS dependencies + squashfs-tools
           for pkg in openssl ca-certificates nghttp2 libpsl libidn2 libunistring pcre2 zlib wget curl squashfs-tools; do
             REL_PATH=$(grep -E "/${pkg}-[0-9].*\.txz$" /tmp/boot/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
             if [ -n "$REL_PATH" ]; then
@@ -51,13 +49,11 @@ jobs:
 
           update-ca-certificates --fresh || true
 
-          # Now wget works! Configure slackpkg and install remaining build tools
           mkdir -p /etc/slackpkg
           echo "https://${HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
           slackpkg -batch=on -default_answer=y update
           slackpkg -batch=on -default_answer=y install glibc git bc perl python3 tar xz zstd binutils gcc make
 
-          # Verify wget can reach slackware.uk before continuing
           wget -q --spider "https://${HOST}/slackware/slackware64-current/slackware64/PACKAGES.TXT"
 
           if ! command -v getconf >/dev/null 2>&1; then
@@ -109,14 +105,21 @@ jobs:
             [ -f wallpaper.jpg ] && cp wallpaper.jpg /tmp/core-extract/usr/share/wallpapers/wallpaper.jpg
             [ -f wallpaper.png ] && cp wallpaper.png /tmp/core-extract/usr/share/wallpapers/wallpaper.png
             unsquashfs -f -d /tmp/core-extract "$CORE_XZM"
-            mksquashfs /tmp/core-extract "$CORE_XZM" -comp zstd -noappend
+            mksquashfs /tmp/core-extract "${CORE_XZM}.new" -comp zstd -noappend
+            mv "${CORE_XZM}.new" "$CORE_XZM"
           fi
+
+      - name: Collect .xzm modules into flat directory
+        run: |
+          mkdir -p /tmp/dist-xzm
+          find /tmp -maxdepth 3 -name "*.xzm" -exec cp {} /tmp/dist-xzm/ \;
+          ls -lh /tmp/dist-xzm/
 
       - name: Save built .xzm modules
         uses: actions/upload-artifact@v4
         with:
           name: modules-${{ matrix.desktop }}
-          path: /tmp/**/*.xzm
+          path: /tmp/dist-xzm/*.xzm
 
   package-and-screenshot:
     needs: build-modules
@@ -143,7 +146,9 @@ jobs:
 
       - name: Assemble Bootable ISO
         run: |
+          mkdir -p build-iso/slacked/base
           cp -r iso/* build-iso/
+          ls -lh build-iso/slacked/base/
           xorriso -as mkisofs \
             -o "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
             -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
@@ -152,20 +157,32 @@ jobs:
             -no-emul-boot -boot-load-size 4 -boot-info-table \
             build-iso/
 
-      - name: Boot ISO in Headless QEMU & Snap Screenshot
+      - name: Boot ISO in QEMU & Capture Desktop Screenshot
         run: |
+          KVM_FLAG=""
+          if [ -w /dev/kvm ]; then
+            KVM_FLAG="-enable-kvm -cpu host"
+          fi
+
           qemu-system-x86_64 \
+            $KVM_FLAG \
             -m 2048 \
+            -smp 2 \
+            -vga std \
+            -vnc :0 \
             -cdrom "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
-            -display none \
+            -boot d \
             -qmp unix:/tmp/qmp.sock,server,nowait &
           QEMU_PID=$!
 
-          sleep 45
+          # Wait for syslinux + kernel + X11/desktop startup
+          sleep 120
 
-          printf '{"execute":"qmp_capabilities"}\n{"execute":"screendump","arguments":{"filename":"/tmp/screen.ppm"}}\n' | nc -U /tmp/qmp.sock
+          printf '{"execute":"qmp_capabilities"}\n{"execute":"screendump","arguments":{"filename":"/tmp/screen.ppm"}}\n' | nc -U -w 2 /tmp/qmp.sock
           sleep 2
+
           convert /tmp/screen.ppm "screenshot-${{ matrix.desktop }}.png"
+          identify "screenshot-${{ matrix.desktop }}.png"
 
           kill $QEMU_PID || true
 
