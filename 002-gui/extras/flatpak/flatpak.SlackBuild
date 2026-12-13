@@ -1,0 +1,60 @@
+#!/bin/bash
+
+source "$BUILDER_UTILS_PATH/latest-from-github.sh"
+
+PRGNAM=flatpak
+
+CWD=$(dirname "$0")
+TMP=$MODULE_PATH/$PRGNAM
+PKG=$TMP/package-$PRGNAM
+
+set -e
+
+[ -e $TMP ] && rm -rf $TMP
+mkdir -p $TMP $PKG
+cd $TMP
+
+info=$(download_latest_from_github flatpak ${PRGNAM} "$ODD_MINOR_RELEASES")
+VERSION=${info#* }
+
+tar xf $PRGNAM-$VERSION.tar.?z*
+cd $PRGNAM-$VERSION
+
+sed -i "s|subdir('tests')|#subdir('tests')|g" meson.build
+sed -i "s|subdir('doc')|#subdir('doc')|g" meson.build
+
+mkdir meson-build && cd meson-build
+CFLAGS="$GCC_CFLAGS" \
+meson setup \
+	--prefix=/usr \
+	--buildtype=release \
+	--libdir=/usr/lib${SYSTEM_BITS} \
+	--libexecdir=/usr/libexec \
+	--sysconfdir=/etc \
+	--localstatedir=/var \
+	-Ddocbook_docs=disabled \
+	-Dgir=disabled \
+	-Dman=disabled \
+	-Dtests=false
+
+DESTDIR=$PKG ninja -j${NUMBER_THREADS} install
+
+find $PKG -type f -name "*.la" -delete
+rm -fr $PKG/usr/share/bash-completion
+rm -fr $PKG/usr/share/zsh
+rm -fr $PKG/usr/share/fish
+
+echo 'export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share:$HOME/.local/share/applications}"' > $PKG/etc/profile.d/flatpak.sh
+echo 'if ( ! $?XDG_DATA_DIRS ) setenv XDG_DATA_DIRS "/usr/local/share:/usr/share:$HOME/.local/share/applications"' > $PKG/etc/profile.d/flatpak.csh
+echo 'setenv XDG_DATA_DIRS "$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:$XDG_DATA_DIRS"' >> $PKG/etc/profile.d/flatpak.csh
+chmod 755 $PKG/etc/profile.d/flatpak*
+mv $PKG/usr/bin/flatpak $PKG/usr/bin/flatpak_
+install -Dm755 "$CWD/flatpak" $PKG/usr/bin/flatpak
+
+rm -fr $PKG/usr/lib
+
+mkdir -p $PKG/install
+cat $CWD/slack-desc > $PKG/install/slack-desc
+
+cd $PKG
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_porteux.txz

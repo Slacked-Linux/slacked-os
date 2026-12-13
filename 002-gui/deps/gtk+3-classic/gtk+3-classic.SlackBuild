@@ -1,0 +1,58 @@
+#!/bin/bash
+
+source "$BUILDER_UTILS_PATH/latest-from-github.sh"
+
+PRGNAM=gtk+3-classic
+
+CWD=$(dirname "$0")
+TMP=$MODULE_PATH/$PRGNAM
+PKG=$TMP/package-$PRGNAM
+
+set -e
+
+[ -e $TMP ] && rm -rf $TMP
+mkdir -p $TMP $PKG
+cd $TMP
+
+VERSION=$(curl -s https://gitlab.gnome.org/GNOME/gtk/-/tags?format=atom | grep -oPm 20 '(?<= <title>)[^<]+' | grep ^3\. | sort -Vr | head -1)
+wget https://gitlab.gnome.org/GNOME/gtk/-/archive/${VERSION}/gtk-${VERSION}.tar.gz
+
+tar xf gtk-$VERSION.tar.?z*
+cd gtk-$VERSION
+
+sed -i "s|subdir('docs|#subdir('docs|g" meson.build
+
+download_master_from_github lah7 gtk3-classic || exit 1
+rm gtk3-classic*/gtk+-atk-bridge-meson.build.patch
+rm gtk3-classic*/gtk+-atk-bridge-meson_options.txt.patch
+rm gtk3-classic*/appearance__disable-backdrop.patch
+
+for i in gtk3-classic-master/*.patch; do
+	patch -p1 < "$i"
+done
+
+patch -p1 < $CWD/raise-on-press.patch
+
+mkdir meson-build && cd meson-build
+CC=clang \
+CFLAGS="$CLANG_CFLAGS" \
+LDFLAGS="$LLDFLAGS" \
+meson setup \
+	--buildtype=release \
+	--libdir=/usr/lib${SYSTEM_BITS} \
+	--localstatedir=/var \
+	--prefix=/usr \
+	--sysconfdir=/etc \
+	--libexecdir=/usr/libexec \
+	-Dbroadway_backend=false \
+	-Ddemos=false \
+	-Dexamples=false \
+	-Dtests=false
+
+DESTDIR=$PKG ninja -j${NUMBER_THREADS} install
+
+mkdir -p $PKG/install
+cat $CWD/slack-desc > $PKG/install/slack-desc
+
+cd $PKG
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/${PRGNAM}-$VERSION-$ARCH-1_porteux.txz

@@ -1,0 +1,22 @@
+diff --git a/aboutdialog/technicalinfo.cpp b/aboutdialog/technicalinfo.cpp
+--- a/aboutdialog/technicalinfo.cpp
++++ b/aboutdialog/technicalinfo.cpp
+@@ -30,6 +30,7 @@
+ #include <LXQt/Translator>
+ 
+ #include <XdgDirs>
+ #include <QFile>
++#include <QGuiApplication>
+ 
+ using namespace LXQt;
+@@ -174,6 +175,10 @@
+     table->add(QStringLiteral("LXQt Version"),         QStringLiteral(LXQT_VERSION));
+     table->add(QStringLiteral("Qt"),                   QLatin1String(qVersion()));
+     table->add(QStringLiteral("Build type"),           buildType);
++    const QString platformName = QGuiApplication::platformName();
++    table->add(QStringLiteral("Windowing System"),
++           platformName.startsWith(QLatin1String("wayland")) ? QStringLiteral("Wayland")
++               : (platformName == QLatin1String("xcb") ? QStringLiteral("X11") : platformName));
+     table->add(QStringLiteral("System Configuration"), QStringLiteral(LXQT_ETC_XDG_DIR));
+     table->add(QStringLiteral("Share Directory"),      QStringLiteral(LXQT_SHARE_DIR));
+     table->add(QStringLiteral("Translations"),         Translator::translationSearchPaths().join(QLatin1Char('\n')));

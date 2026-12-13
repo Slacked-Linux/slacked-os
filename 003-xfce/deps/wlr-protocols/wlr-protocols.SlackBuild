@@ -1,0 +1,17 @@
+#!/bin/bash
+
+PRGNAM=wlr-protocols
+
+TMP=$MODULE_PATH/$PRGNAM
+
+set -e
+
+[ -e $TMP ] && rm -rf $TMP
+mkdir -p $TMP
+cd $TMP
+
+wget https://gitlab.freedesktop.org/wlroots/${PRGNAM}/-/archive/master/${PRGNAM}-master.tar.gz
+tar xf $PRGNAM-master.tar.?z*
+cd $PRGNAM-master
+
+make install

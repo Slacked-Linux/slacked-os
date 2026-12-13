@@ -1,0 +1,29 @@
+diff --git a/usr/share/mime/packages/freedesktop.org.xml b/usr/share/mime/packages/freedesktop.org.xml
+--- a/usr/share/mime/packages/freedesktop.org.xml
++++ b/usr/share/mime/packages/freedesktop.org.xml
+@@ -16783,6 +16783,25 @@
+     <generic-icon name="package-x-generic"/>
+     <glob pattern="*.zz"/>
+   </mime-type>
++  <mime-type type="application/x-xzm">
++    <comment>XZM archive</comment>
++    <comment xml:lang="en_GB">XZM archive</comment>
++    <acronym>XZM</acronym>
++    <expanded-acronym>XZ Module</expanded-acronym>
++    <generic-icon name="cdr"/>
++    <magic priority="50">
++      <match value="hsqs" type="string" offset="0"/>
++    </magic>
++    <glob pattern="*.xzm"/>
++  </mime-type>
++  <mime-type type="application/x-dat">
++    <comment>DAT container</comment>
++    <comment xml:lang="en_GB">DAT container</comment>
++    <acronym>DAT</acronym>
++    <expanded-acronym>Porteux save file</expanded-acronym>
++    <generic-icon name="cdr"/>
++    <glob pattern="*.dat"/>
++  </mime-type>
+   <mime-type type="application/x-magicpoint">
+     <comment>MagicPoint presentation</comment>
+     <comment xml:lang="zh-Hant-TW">MagicPoint 簡報</comment>

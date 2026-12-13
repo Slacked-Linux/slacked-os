@@ -1,0 +1,52 @@
+#!/bin/bash
+
+PRGNAM=libplacebo
+
+CWD=$(dirname "$0")
+TMP=$MODULE_PATH/$PRGNAM
+PKG=$TMP/package-$PRGNAM
+
+set -e
+
+[ -e $TMP ] && rm -rf $TMP
+mkdir -p $TMP $PKG
+cd $TMP
+
+VERSION=$(curl -s https://code.videolan.org/api/v4/projects/videolan%2F${PRGNAM}/repository/tags | grep -o '"name":"[^"]*"' | cut -d '"' -f 4 | grep -v rc | sort -Vr | head -1)
+wget https://code.videolan.org/videolan/${PRGNAM}/-/archive/${VERSION}/${PRGNAM}-${VERSION}.tar.gz
+
+tar xf ${PRGNAM}-${VERSION}.tar.?z
+cd ${PRGNAM}-${VERSION}
+
+mkdir meson-build && cd meson-build
+CFLAGS="$GCC_CFLAGS" \
+CXXFLAGS="$GCC_CXXFLAGS" \
+meson setup \
+	--prefix=/usr \
+	--libdir=/usr/lib${SYSTEM_BITS} \
+	--libexecdir=/usr/libexec \
+	--bindir=/usr/bin \
+	--sbindir=/usr/sbin \
+	--includedir=/usr/include \
+	--datadir=/usr/share \
+	--sysconfdir=/etc \
+	--localstatedir=/var \
+	--buildtype=release \
+	-Ddemos=false \
+	-Dtests=false \
+	-Dglslang=enabled \
+	-Dvulkan=enabled \
+	-Dshaderc=disabled \
+	-Ddovi=disabled \
+	-Dlibdovi=disabled \
+	-Dd3d11=disabled
+
+DESTDIR=$PKG ninja -j${NUMBER_THREADS} install
+
+find $PKG -type f -name "*.la" -delete
+
+mkdir -p $PKG/install
+cat $CWD/slack-desc > $PKG/install/slack-desc
+
+cd $PKG
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-${VERSION//[vV]}-$ARCH-1_porteux.txz

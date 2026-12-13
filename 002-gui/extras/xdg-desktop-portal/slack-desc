@@ -1,0 +1,12 @@
+                  |-----handy-ruler------------------------------------------------------|
+xdg-desktop-portal: xdg-desktop-portal (XDG portal frontend service)
+xdg-desktop-portal:
+xdg-desktop-portal: A portal frontend service for Flatpak and possibly other desktop
+xdg-desktop-portal: containment frameworks. xdg-desktop-portal works by exposing a series
+xdg-desktop-portal: of D-Bus interfaces known as _portals_ under a well-known name
+xdg-desktop-portal: (org.freedesktop.portal.Desktop) and object path
+xdg-desktop-portal: (/org/freedesktop/portal/desktop). The portal interfaces include APIs
+xdg-desktop-portal: for file access, opening URIs, printing and others.
+xdg-desktop-portal:
+xdg-desktop-portal:
+xdg-desktop-portal:
