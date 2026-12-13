@@ -21,23 +21,44 @@ jobs:
       - name: Checkout Slacked OS
         uses: actions/checkout@v5
 
-      - name: Bootstrap networking & build tools in Slackware container
+      - name: Bootstrap wget & build tools via raw bash TCP
         run: |
-          # Use plain HTTP first so missing ca-certificates never blocks downloads
-          HTTP_MIRROR="http://""slackware"".uk/slackware/slackware64-current"
-          HTTPS_MIRROR="https://""slackware"".uk/slackware/slackware64-current"
+          HOST="slackware"".uk"
+          BASE="/slackware/slackware64-current/slackware64"
 
-          mkdir -p /etc/slackpkg /tmp/bootstrap
-          echo "${HTTP_MIRROR}/" > /etc/slackpkg/mirrors
+          # Helper function to download any file over HTTP using pure bash /dev/tcp
+          http_get() {
+            local path="$1"
+            local out="$2"
+            exec 3<>/dev/tcp/"$HOST"/80
+            printf "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n" "$path" "$HOST" >&3
+            sed '1,/^\r$/d' <&3 > "$out"
+            exec 3<&-
+          }
 
-          # Install essential tools via slackpkg over plain HTTP
-          slackpkg -batch=on -default_answer=y update || true
-          slackpkg -batch=on -default_answer=y install \
-            ca-certificates openssl nghttp2 libpsl libidn2 libunistring \
-            wget curl glibc squashfs-tools git bc perl python3 tar xz zstd binutils gcc make || true
+          mkdir -p /tmp/boot
+          http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
 
-          # Update SSL trust store so HTTPS downloads work cleanly
+          # Download and install wget + SSL/TLS dependencies + squashfs-tools
+          for pkg in openssl ca-certificates nghttp2 libpsl libidn2 libunistring pcre2 zlib wget curl squashfs-tools; do
+            REL_PATH=$(grep -E "/${pkg}-[0-9].*\.txz$" /tmp/boot/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
+            if [ -n "$REL_PATH" ]; then
+              echo "Bootstrapping $REL_PATH..."
+              http_get "${BASE}/${REL_PATH}" "/tmp/boot/$(basename "$REL_PATH")"
+              installpkg "/tmp/boot/$(basename "$REL_PATH")"
+            fi
+          done
+
           update-ca-certificates --fresh || true
+
+          # Now wget works! Configure slackpkg and install remaining build tools
+          mkdir -p /etc/slackpkg
+          echo "https://${HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
+          slackpkg -batch=on -default_answer=y update
+          slackpkg -batch=on -default_answer=y install glibc git bc perl python3 tar xz zstd binutils gcc make
+
+          # Verify wget can reach slackware.uk before continuing
+          wget -q --spider "https://${HOST}/slackware/slackware64-current/slackware64/PACKAGES.TXT"
 
           if ! command -v getconf >/dev/null 2>&1; then
             printf '#!/bin/sh\n[ "$1" = "LONG_BIT" ] && echo 64 || echo 4\n' > /usr/bin/getconf
