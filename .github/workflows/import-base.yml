@@ -19,14 +19,16 @@ jobs:
           # Rename porteux folders and files
           find . -depth -not -path '*/.*' -name '*porteux*' | while read -r path; do
             newpath=$(echo "$path" | sed 's/porteux/slacked/g')
-            mv "$path" "$newpath"
+            if [ "$path" != "$newpath" ]; then
+              mv "$path" "$newpath"
+            fi
           done
 
-          # Replace text strings inside build scripts and configs
-          find . -type f -not -path '*/.*' -not -name 'slacked.png' -exec sed -i \
+          # Replace text strings ONLY in plain-text files (skips binaries/images)
+          grep -Ilr --exclude-dir='.git' 'porteux' . | xargs -r sed -i \
             -e 's/PorteuX/Slacked OS/g' \
             -e 's/PORTEUX/SLACKED/g' \
-            -e 's/porteux/slacked/g' {} +
+            -e 's/porteux/slacked/g'
 
           # Install slacked.png into core system pixmaps
           if [ -f slacked.png ]; then
@@ -39,5 +41,5 @@ jobs:
           git config user.name "Slacked-Linux"
           git config user.email "actions@github.com"
           git add .
-          git commit -m "Rebrand to Slacked OS and install slacked.png"
+          git diff --cached --quiet || git commit -m "Rebrand to Slacked OS and install slacked.png"
           git push
