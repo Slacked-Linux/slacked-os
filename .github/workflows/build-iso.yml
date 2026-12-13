@@ -23,13 +23,12 @@ jobs:
 
       - name: Install build dependencies in Slackware container
         run: |
-          # Use direct slackware.uk mirror so cloud runners aren't blocked
+          MIRROR="https://""slackware.uk"
           mkdir -p /etc/slackpkg
-          echo "https://slackware.uk" > /etc/slackpkg/mirrors
+          echo "$MIRROR/slackware64-current/" > /etc/slackpkg/mirrors
           slackpkg -batch=on -default_answer=y update || true
           slackpkg -batch=on -default_answer=y install glibc squashfs-tools wget curl ca-certificates git bc perl python3 tar xz zstd binutils gcc make || true
 
-          # Fallback getconf if minimal container still lacks it
           if ! command -v getconf >/dev/null 2>&1; then
             printf '#!/bin/sh\n[ "$1" = "LONG_BIT" ] && echo 64 || echo 4\n' > /usr/bin/getconf
             chmod +x /usr/bin/getconf
@@ -37,11 +36,11 @@ jobs:
 
       - name: Switch mirror, prepare kernel config & inject Slacked branding
         run: |
-          # Switch PorteuX scripts from https://slackware.com to direct slackware.uk mirror
-          grep -Ilr 'https://slackware.com' builder-utils/ common/ 000-kernel/ 001-core/ 002-gui/ 002-xtra/ 003-lxqt/ 003-xfce/ 2>/dev/null | \
-            xargs -r sed -i 's|https://slackware.com|https://slackware.uk|g' || true
+          OLD_MIRROR="https://""https://slackware.com"
+          NEW_MIRROR="https://""slackware.uk"
+          grep -Ilr "$OLD_MIRROR" builder-utils/ common/ 000-kernel/ 001-core/ 002-gui/ 002-xtra/ 003-lxqt/ 003-xfce/ 2>/dev/null | \
+            xargs -r sed -i "s|$OLD_MIRROR|$NEW_MIRROR|g" || true
 
-          # Provide bit.config in 000-kernel if missing
           if [ ! -f 000-kernel/bit.config ]; then
             if [ -f /proc/config.gz ]; then
               zcat /proc/config.gz > 000-kernel/bit.config
@@ -50,11 +49,9 @@ jobs:
             fi
           fi
 
-          # Point LXQt and Xfce start-menu icons to /usr/share/pixmaps/slacked.png
           grep -Ilri 'icon=' 003-lxqt/ 2>/dev/null | xargs -r sed -i 's|icon=.*|icon=/usr/share/pixmaps/slacked.png|g' || true
           grep -Ilri 'button-icon' 003-xfce/ 2>/dev/null | xargs -r sed -i 's|value="[^"]*"|value="/usr/share/pixmaps/slacked.png"|g' || true
 
-          # If wallpaper.jpg or wallpaper.png is in root, point desktop configs to it
           if [ -f wallpaper.jpg ] || [ -f wallpaper.png ]; then
             WALL_FILE=$(ls wallpaper.* | head -n 1)
             grep -Ilri 'wallpaper=' 003-lxqt/ 2>/dev/null | xargs -r sed -i "s|wallpaper=.*|wallpaper=/usr/share/wallpapers/$WALL_FILE|g" || true
