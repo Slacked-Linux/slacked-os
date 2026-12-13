@@ -1,4 +1,4 @@
-<img width="200" height="200" alt="slacked" src="https://github.com/user-attachments/assets/f502de67-9027-4020-8072-9c84b510a2e1" />
+<img width="150" height="130" alt="slacked" src="https://github.com/user-attachments/assets/89a521b8-8afc-440d-91d3-22b0bc63ffeb" />
 
 # Slacked Linux
 Slacked Linux is a lightweight distro based off of Slackware Linux. It uses Shell, Python, and C making the experience super fast and lightweight, best for users who need a Linux Distro that's great on old computers and new ones too. Slax is the super lightweight version of Slackware, while it's super lightweight, it is very basic. Slackware the main OS of all Slackware distros is a bit bigger, So Slacked Linux was made to be in the middle, not to small, not to big.
