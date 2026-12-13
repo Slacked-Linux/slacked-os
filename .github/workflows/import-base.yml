@@ -1,4 +1,4 @@
-name: Import PorteuX Base
+name: Rebrand to Slacked OS
 
 on:
   workflow_dispatch:
@@ -7,33 +7,37 @@ permissions:
   contents: write
 
 jobs:
-  import:
+  rebrand:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Slacked OS repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Clone and copy PorteuX LXQt and Xfce folders
+      - name: Replace PorteuX branding with Slacked OS
         run: |
-          REPO_URL="https://github.com/porteux/porteux"
-          git clone --depth 1 "$REPO_URL" tmp-porteux
-          cp -r tmp-porteux/000-kernel \
-                tmp-porteux/001-core \
-                tmp-porteux/002-gui \
-                tmp-porteux/002-xtra \
-                tmp-porteux/003-lxqt \
-                tmp-porteux/003-xfce \
-                tmp-porteux/builder-utils \
-                tmp-porteux/common \
-                tmp-porteux/iso .
-          rm -rf tmp-porteux
+          # Rename porteux folders and files
+          find . -depth -not -path '*/.*' -name '*porteux*' | while read -r path; do
+            newpath=$(echo "$path" | sed 's/porteux/slacked/g')
+            mv "$path" "$newpath"
+          done
 
-      - name: Commit and push files
+          # Replace text strings inside build scripts and configs
+          find . -type f -not -path '*/.*' -not -name 'slacked.png' -exec sed -i \
+            -e 's/PorteuX/Slacked OS/g' \
+            -e 's/PORTEUX/SLACKED/g' \
+            -e 's/porteux/slacked/g' {} +
+
+          # Install slacked.png into core system pixmaps
+          if [ -f slacked.png ]; then
+            mkdir -p 001-core/usr/share/pixmaps
+            cp slacked.png 001-core/usr/share/pixmaps/slacked.png
+          fi
+
+      - name: Commit Slacked OS branding
         run: |
           git config user.name "Slacked-Linux"
           git config user.email "actions@github.com"
           git add .
-          git commit -m "Add Slacked OS LXQt and Xfce base scripts"
+          git commit -m "Rebrand to Slacked OS and install slacked.png"
           git push
