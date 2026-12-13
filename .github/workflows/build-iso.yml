@@ -7,8 +7,11 @@ permissions:
   contents: write
 
 jobs:
-  build-and-preview:
+  build-modules:
     runs-on: ubuntu-latest
+    container:
+      image: vbatts/slackware:current
+      options: --privileged
     strategy:
       fail-fast: false
       matrix:
@@ -18,19 +21,16 @@ jobs:
       - name: Checkout Slacked OS
         uses: actions/checkout@v5
 
-      - name: Install build & QEMU screenshot tools
+      - name: Install build dependencies in Slackware container
         run: |
-          sudo apt-get update
-          sudo apt-get install -y squashfs-tools xorriso syslinux isolinux \
-            qemu-system-x86 xvfb imagemagick netcat-openbsd wget
+          slackpkg -batch=on -default_answer=y update || true
+          slackpkg -batch=on -default_answer=y install squashfs-tools wget curl ca-certificates git bc perl python3 || true
 
       - name: Inject slacked.png & custom wallpaper into desktop configs
         run: |
-          # Point LXQt and Xfce start-menu icons to /usr/share/pixmaps/slacked.png
           grep -Ilri 'icon=' 003-lxqt/ | xargs -r sed -i 's|icon=.*|icon=/usr/share/pixmaps/slacked.png|g' || true
           grep -Ilri 'button-icon' 003-xfce/ | xargs -r sed -i 's|value="[^"]*"|value="/usr/share/pixmaps/slacked.png"|g' || true
 
-          # If wallpaper.jpg or wallpaper.png is in root, point desktop configs to it
           if [ -f wallpaper.jpg ] || [ -f wallpaper.png ]; then
             WALL_FILE=$(ls wallpaper.* | head -n 1)
             grep -Ilri 'wallpaper=' 003-lxqt/ | xargs -r sed -i "s|wallpaper=.*|wallpaper=/usr/share/wallpapers/$WALL_FILE|g" || true
@@ -43,7 +43,7 @@ jobs:
             if [ -f "$mod/create-module.sh" ]; then
               echo "Building $mod..."
               cd "$mod"
-              sudo bash create-module.sh
+              bash create-module.sh
               cd ..
             fi
           done
@@ -60,12 +60,38 @@ jobs:
             mksquashfs /tmp/core-extract "$CORE_XZM" -comp zstd -noappend
           fi
 
+      - name: Save built .xzm modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: modules-${{ matrix.desktop }}
+          path: /tmp/**/*.xzm
+
+  package-and-screenshot:
+    needs: build-modules
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [lxqt, xfce]
+
+    steps:
+      - name: Checkout Slacked OS
+        uses: actions/checkout@v5
+
+      - name: Download built .xzm modules
+        uses: actions/download-artifact@v4
+        with:
+          name: modules-${{ matrix.desktop }}
+          path: build-iso/slacked/base
+
+      - name: Install ISO & QEMU screenshot tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xorriso syslinux isolinux qemu-system-x86 imagemagick netcat-openbsd
+
       - name: Assemble Bootable ISO
         run: |
-          mkdir -p build-iso/slacked/base
-          find /tmp -name "*.xzm" -exec cp {} build-iso/slacked/base/ \;
           cp -r iso/* build-iso/
-
           xorriso -as mkisofs \
             -o "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
             -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
