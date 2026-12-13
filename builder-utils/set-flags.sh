@@ -18,14 +18,14 @@ set_flags() {
 	repo_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 
 	if [ -d "${repo_root}"/.git ]; then
-		export PORTEUX_VERSION=$(git -C "${repo_root}" -c safe.directory="${repo_root}" branch --show-current)
-		[[ $PORTEUX_VERSION =~ ^[0-9]+(\.[0-9]+)*$ ]] || PORTEUX_VERSION=
+		export SLACKED_VERSION=$(git -C "${repo_root}" -c safe.directory="${repo_root}" branch --show-current)
+		[[ $SLACKED_VERSION =~ ^[0-9]+(\.[0-9]+)*$ ]] || SLACKED_VERSION=
 	fi
 
-	export PORTEUX_RELEASE_VERSION="$PORTEUX_VERSION"
+	export SLACKED_RELEASE_VERSION="$SLACKED_VERSION"
 
-	if [ -z "$PORTEUX_VERSION" ]; then
-		export PORTEUX_VERSION=$(date -r "$repo_root" +%Y%m%d)
+	if [ -z "$SLACKED_VERSION" ]; then
+		export SLACKED_VERSION=$(date -r "$repo_root" +%Y%m%d)
 	fi
 
 	slackware_full_version=$(cat /etc/slackware-version)
@@ -33,14 +33,14 @@ set_flags() {
 
 	if [[ $slackware_version == *"+" ]]; then
 		export SLACKWARE_VERSION=current
-		export PORTEUX_BUILD=current
+		export SLACKED_BUILD=current
 	else
-		echo "Fatal error: PorteuX can only be built in Slackware current environment." && exit 1
+		echo "Fatal error: Slacked OS can only be built in Slackware current environment." && exit 1
 	fi
 
 	export SCRIPT_PATH="$(dirname "$(realpath "$0")")"
-	export PORTEUX_BUILDER_PATH="/tmp/porteux-builder-$PORTEUX_VERSION"
-	export MODULE_PATH="$PORTEUX_BUILDER_PATH/$MODULE_NAME"
+	export SLACKED_BUILDER_PATH="/tmp/slacked-builder-$SLACKED_VERSION"
+	export MODULE_PATH="$SLACKED_BUILDER_PATH/$MODULE_NAME"
 	export BUILDER_UTILS_PATH="$repo_root/builder-utils"
 
 	export ARCH=$(uname -m)

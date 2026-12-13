@@ -37,7 +37,7 @@ CFLAGS="$GCC_CFLAGS -ffat-lto-objects" \
 	--disable-doc \
 	--disable-dependency-tracking \
 	--disable-valgrind-tests \
-	--build=$ARCH-porteux-linux
+	--build=$ARCH-slacked-linux
 
 make -j${NUMBER_THREADS} install DESTDIR=$PKG
 
@@ -52,4 +52,4 @@ mkdir -p $PKG/install
 cat $CWD/slack-desc > $PKG/install/slack-desc
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_slacked.txz

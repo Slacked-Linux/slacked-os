@@ -26,7 +26,7 @@ CRIPPLED_MODULE_NAME="06-crippled-sources-${KERNEL_VERSION}"
 ### create module folder
 
 if [ ${ONLY_HEADERS:-no} = "yes" ]; then
-	export MODULE_PATH="$PORTEUX_BUILDER_PATH/05-devel"
+	export MODULE_PATH="$SLACKED_BUILDER_PATH/05-devel"
 	mkdir -p $MODULE_PATH/packages > /dev/null 2>&1
 else
 	rm -fr "${MODULE_PATH:?MODULE_PATH is unset}"
@@ -138,8 +138,8 @@ if [ ${ONLY_HEADERS:-no} = "yes" ]; then
 	exit 0
 fi
 
-mkdir -p ${PORTEUX_BUILDER_PATH}/05-devel/packages
-mv ${MODULE_PATH}/packages/${current_package}*.txz ${PORTEUX_BUILDER_PATH}/05-devel/packages
+mkdir -p ${SLACKED_BUILDER_PATH}/05-devel/packages
+mv ${MODULE_PATH}/packages/${current_package}*.txz ${SLACKED_BUILDER_PATH}/05-devel/packages
 
 cd $MODULE_PATH/linux-${KERNEL_VERSION} || exit 1
 

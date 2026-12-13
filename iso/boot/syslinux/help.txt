@@ -1,5 +1,5 @@
 
- PorteuX v2.9
+ Slacked OS v2.9
 
  If you need to edit the boot command line, hit [Tab].
  When finished, press [Enter]. Default usernames/passwords:
@@ -8,7 +8,7 @@
 
 
  -Graphics Mode-
- Run PorteuX the best way possible, loading the desktop
+ Run Slacked OS the best way possible, loading the desktop
  environment and saving changes by default (if supported).
 
 

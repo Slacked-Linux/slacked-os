@@ -4,7 +4,7 @@ behaving similarly to AUFS driver.
 New mount options: maxlayers=<n> enables the feature; on remount,
 lowerdir+=<path> adds a read-only layer at the top of the stack, and
 lowerdir-=<path> removes one (fails with -EBUSY if still in use). This
-lets PorteuX/Porteus/Slax-style systems activate and deactivate .xzm
+lets Slacked OS/Porteus/Slax-style systems activate and deactivate .xzm
 squashfs modules on a running root filesystem without a reboot - the
 one feature these distros needed from AUFS. New file:
 fs/overlayfs/dynlayer.c.
@@ -1668,7 +1668,7 @@ new file mode 100644
 + * Allows adding a read-only lower layer to a mounted overlay
 + * (remount with "lowerdir+=<path>") and removing an idle one
 + * (remount with "lowerdir-=<path>").  Designed for live distro
-+ * module activation (PorteuX/Porteus/Slax style), where squashfs
++ * module activation (Slacked OS/Porteus/Slax style), where squashfs
 + * images are activated/deactivated on the running root filesystem.
 + *
 + * Rules and design:
@@ -1711,7 +1711,7 @@ new file mode 100644
 + *    Otherwise -EBUSY is returned, matching aufs/Slax semantics
 + *    ("kill the processes using files from the module first").
 + *
-+ * Copyright (C) 2026 PorteuX
++ * Copyright (C) 2026 Slacked OS
 + */
 +
 +#include <linux/fs.h>

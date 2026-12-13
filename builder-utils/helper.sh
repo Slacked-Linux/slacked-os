@@ -1,20 +1,20 @@
 #!/bin/bash
 
 copy_to_devel() {
-	mkdir -p "$PORTEUX_BUILDER_PATH"/05-devel/packages
+	mkdir -p "$SLACKED_BUILDER_PATH"/05-devel/packages
 	cd "$MODULE_PATH"/packages || exit 1
-	find . -regex '.*\.\(a\|c\|cmake\|deps\|gir\|h\|hpp\|hxx\|in\|m4\|make\|mk\|o\|pc\|prl\|pyi\|spec\|vapi\)$' -exec cp --parents -t "$PORTEUX_BUILDER_PATH"/05-devel/packages {} +
-	cp -r --parents usr/lib*/python*/site-packages/*-info "$PORTEUX_BUILDER_PATH"/05-devel/packages > /dev/null 2>&1
-	cp -r --parents usr/share/gettext/its "$PORTEUX_BUILDER_PATH"/05-devel/packages > /dev/null 2>&1
-	cp -r --parents usr/share/glib-2.0/codegen "$PORTEUX_BUILDER_PATH"/05-devel/packages > /dev/null 2>&1
+	find . -regex '.*\.\(a\|c\|cmake\|deps\|gir\|h\|hpp\|hxx\|in\|m4\|make\|mk\|o\|pc\|prl\|pyi\|spec\|vapi\)$' -exec cp --parents -t "$SLACKED_BUILDER_PATH"/05-devel/packages {} +
+	cp -r --parents usr/lib*/python*/site-packages/*-info "$SLACKED_BUILDER_PATH"/05-devel/packages > /dev/null 2>&1
+	cp -r --parents usr/share/gettext/its "$SLACKED_BUILDER_PATH"/05-devel/packages > /dev/null 2>&1
+	cp -r --parents usr/share/glib-2.0/codegen "$SLACKED_BUILDER_PATH"/05-devel/packages > /dev/null 2>&1
 }
 
 copy_to_multilanguage() {
-	mkdir -p "$PORTEUX_BUILDER_PATH"/08-multilanguage/packages
+	mkdir -p "$SLACKED_BUILDER_PATH"/08-multilanguage/packages
 	cd "$MODULE_PATH"/packages || exit 1
-	[ -e usr/share/locale ] && cp -r --parents usr/share/locale "$PORTEUX_BUILDER_PATH"/08-multilanguage/packages
-	[ -e usr/share/X11/locale ] && cp -r --parents usr/share/X11/locale "$PORTEUX_BUILDER_PATH"/08-multilanguage/packages
-	find usr/share -type f -name "*.qm" -exec cp --parents -t "$PORTEUX_BUILDER_PATH"/08-multilanguage/packages {} +
+	[ -e usr/share/locale ] && cp -r --parents usr/share/locale "$SLACKED_BUILDER_PATH"/08-multilanguage/packages
+	[ -e usr/share/X11/locale ] && cp -r --parents usr/share/X11/locale "$SLACKED_BUILDER_PATH"/08-multilanguage/packages
+	find usr/share -type f -name "*.qm" -exec cp --parents -t "$SLACKED_BUILDER_PATH"/08-multilanguage/packages {} +
 }
 
 install_packages() {
@@ -48,11 +48,11 @@ finalize() {
 	build_date=$(date +%Y%m%d)
 
 	# generate module version file
-	mkdir -p "$MODULE_PATH"/packages/etc/porteux
-	echo $MODULE_NAME.xzm:$build_date > "$MODULE_PATH"/packages/etc/porteux/$MODULE_NAME.ver
+	mkdir -p "$MODULE_PATH"/packages/etc/slacked
+	echo $MODULE_NAME.xzm:$build_date > "$MODULE_PATH"/packages/etc/slacked/$MODULE_NAME.ver
 
 	# create module
-	make_module "$MODULE_PATH"/packages/ "$MODULE_PATH"/$MODULE_NAME-$PORTEUX_BUILD-$build_date.xzm || { echo "Error: failed to create module $MODULE_NAME." >&2; exit 1; }
+	make_module "$MODULE_PATH"/packages/ "$MODULE_PATH"/$MODULE_NAME-$SLACKED_BUILD-$build_date.xzm || { echo "Error: failed to create module $MODULE_NAME." >&2; exit 1; }
 
 	# script clean up
 	rm -fr "${MODULE_PATH:?}"/packages/

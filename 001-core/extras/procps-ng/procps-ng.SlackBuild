@@ -58,7 +58,7 @@ CFLAGS="$GCC_CFLAGS" \
 	--without-systemd \
 	--with-elogind \
 	--disable-modern-top \
-	--build=$ARCH-porteux-linux
+	--build=$ARCH-slacked-linux
 
 make -j${NUMBER_THREADS} install DESTDIR=$PKG
 
@@ -109,7 +109,7 @@ CFLAGS="$GCC_CFLAGS" \
 	--localstatedir=/var \
 	--disable-silent-rules \
 	--disable-rpath \
-	--build=$ARCH-porteux-linux
+	--build=$ARCH-slacked-linux
 
 make -j${NUMBER_THREADS} install DESTDIR=$PKG
 
@@ -125,7 +125,7 @@ CXXFLAGS="$GCC_CXXFLAGS" \
 	--sysconfdir=/etc \
 	--localstatedir=/var \
 	--enable-maintainer-mode \
-	--build=$ARCH-porteux-linux
+	--build=$ARCH-slacked-linux
 
 make -j${NUMBER_THREADS} install DESTDIR=$PKG
 
@@ -137,4 +137,4 @@ mkdir -p $PKG/install
 cat $CWD/slack-desc > $PKG/install/slack-desc
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-${VERSION}-$ARCH-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-${VERSION}-$ARCH-1_slacked.txz

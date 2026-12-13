@@ -159,7 +159,7 @@ fi
 
 install_packages
 
-### install additional packages, including porteux utils
+### install additional packages, including slacked utils
 
 install_additional_packages
 

@@ -52,7 +52,7 @@ CXXFLAGS="$GCC_CXXFLAGS" \
 	--disable-nscd \
 	--disable-profile \
 	--disable-werror \
-	$ARCH-porteux-linux
+	$ARCH-slacked-linux
 
 make -j$NUMBER_THREADS
 make -j$NUMBER_THREADS install install_root=$PKG no_deps=t
@@ -77,4 +77,4 @@ mkdir -p $PKG/install
 cat $CWD/slack-desc > $PKG/install/slack-desc
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_slacked.txz

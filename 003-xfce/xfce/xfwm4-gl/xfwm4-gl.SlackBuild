@@ -26,7 +26,7 @@ CFLAGS="$GCC_CFLAGS -ffat-lto-objects -ffast-math" \
 	--disable-debug \
 	--enable-epoxy \
 	--enable-xpresent \
-	--build=$ARCH-porteux-linux
+	--build=$ARCH-slacked-linux
 
 VERSION=$(grep -oP "^PACKAGE_VERSION='\K[^']+" configure | tr '-' '_')
 
@@ -41,4 +41,4 @@ mkdir -p $PKG/install
 cat $CWD/slack-desc > $PKG/install/slack-desc
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_slacked.txz

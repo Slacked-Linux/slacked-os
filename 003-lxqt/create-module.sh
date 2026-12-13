@@ -223,7 +223,7 @@ rm $MODULE_PATH/packages/plasma-wayland-protocols*.txz
 
 install_packages
 
-### install additional packages, including porteux utils
+### install additional packages, including slacked utils
 
 install_additional_packages
 

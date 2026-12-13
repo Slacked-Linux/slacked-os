@@ -198,7 +198,7 @@ strip_package vulkan-sdk \
 
 install_packages
 
-### install additional packages, including porteux utils
+### install additional packages, including slacked utils
 
 install_additional_packages
 
@@ -217,7 +217,7 @@ sed -i "s|GtkEntry::inner-border = {7, 7, 4, 5}|GtkEntry::inner-border = {2, 2, 
 
 ### update version
 
-sed -i "s|version|v${PORTEUX_VERSION}|" $MODULE_PATH/packages/etc/issue-wm
+sed -i "s|version|v${SLACKED_VERSION}|" $MODULE_PATH/packages/etc/issue-wm
 
 ### copy build files to 05-devel
 

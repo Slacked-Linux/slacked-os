@@ -142,7 +142,7 @@ strip_package slang \
 
 install_packages
 
-### install additional packages, including porteux utils
+### install additional packages, including slacked utils
 
 install_additional_packages
 
@@ -211,13 +211,13 @@ cp -s libxml2.so libxml2.so.2 > /dev/null 2>&1
 
 ### update version
 
-echo "PorteuX-v${PORTEUX_VERSION}-${PORTEUX_BUILD}" > $MODULE_PATH/packages/etc/porteux-version
-sed -i "s|version|v${PORTEUX_VERSION}|" $MODULE_PATH/packages/etc/issue
-sed -i "s|^VERSION=.*|VERSION=\"${PORTEUX_VERSION}\"|" $MODULE_PATH/packages/etc/os-release
-sed -i "s|^VERSION_ID=.*|VERSION_ID=${PORTEUX_VERSION}|" $MODULE_PATH/packages/etc/os-release
-sed -i "s|^PRETTY_NAME=.*|PRETTY_NAME=\"PorteuX ${PORTEUX_VERSION} ${PORTEUX_BUILD}\"|" $MODULE_PATH/packages/etc/os-release
-sed -i "s|^CPE_NAME=.*|CPE_NAME=\"cpe:/o:porteux:porteux_linux:${PORTEUX_VERSION}\"|" $MODULE_PATH/packages/etc/os-release
-[ "$PORTEUX_RELEASE_VERSION" ] && sed -i "0,/PorteuX/s|PorteuX.*|PorteuX v${PORTEUX_RELEASE_VERSION}|" $SCRIPT_PATH/../iso/boot/syslinux/help.txt
+echo "Slacked OS-v${SLACKED_VERSION}-${SLACKED_BUILD}" > $MODULE_PATH/packages/etc/slacked-version
+sed -i "s|version|v${SLACKED_VERSION}|" $MODULE_PATH/packages/etc/issue
+sed -i "s|^VERSION=.*|VERSION=\"${SLACKED_VERSION}\"|" $MODULE_PATH/packages/etc/os-release
+sed -i "s|^VERSION_ID=.*|VERSION_ID=${SLACKED_VERSION}|" $MODULE_PATH/packages/etc/os-release
+sed -i "s|^PRETTY_NAME=.*|PRETTY_NAME=\"Slacked OS ${SLACKED_VERSION} ${SLACKED_BUILD}\"|" $MODULE_PATH/packages/etc/os-release
+sed -i "s|^CPE_NAME=.*|CPE_NAME=\"cpe:/o:slacked:slacked_linux:${SLACKED_VERSION}\"|" $MODULE_PATH/packages/etc/os-release
+[ "$SLACKED_RELEASE_VERSION" ] && sed -i "0,/Slacked OS/s|Slacked OS.*|Slacked OS v${SLACKED_RELEASE_VERSION}|" $SCRIPT_PATH/../iso/boot/syslinux/help.txt
 
 ### set permissions
 

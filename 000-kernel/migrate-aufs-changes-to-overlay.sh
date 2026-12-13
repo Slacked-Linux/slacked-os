@@ -1,5 +1,5 @@
 #!/bin/bash
-# Convert a PorteuX aufs "changes" directory to overlayfs upper/work layout.
+# Convert a Slacked OS aufs "changes" directory to overlayfs upper/work layout.
 #
 #   migrate-aufs-changes.sh <changes-dir> [--dry-run]
 #

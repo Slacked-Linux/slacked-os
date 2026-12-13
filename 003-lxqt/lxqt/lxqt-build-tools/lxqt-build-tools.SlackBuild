@@ -29,4 +29,4 @@ cmake -B build -S . \
 DESTDIR="$PKG" ninja -C build -j${NUMBER_THREADS} install
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/${PRGNAM}-$VERSION-$ARCH-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/${PRGNAM}-$VERSION-$ARCH-1_slacked.txz

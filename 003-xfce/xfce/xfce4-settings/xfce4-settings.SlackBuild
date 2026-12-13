@@ -62,7 +62,7 @@ else
 		--disable-static \
 		--disable-debug \
 		--enable-wayland \
-		--build=$ARCH-porteux-linux
+		--build=$ARCH-slacked-linux
 
 	make -j${NUMBER_THREADS} install-strip DESTDIR=$PKG
 fi
@@ -78,4 +78,4 @@ mkdir -p $PKG/install
 cat $CWD/slack-desc > $PKG/install/slack-desc
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_slacked.txz

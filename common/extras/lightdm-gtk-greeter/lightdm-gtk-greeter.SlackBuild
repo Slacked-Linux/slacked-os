@@ -49,4 +49,4 @@ sed -i "s|ICONTHEMETEMPLATE|$ICON_THEME|g" $PKG/etc/lightdm/lightdm-gtk-greeter.
 rm -fr $PKG/usr/share/doc
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/$PRGNAM-$VERSION-$ARCH-1_slacked.txz

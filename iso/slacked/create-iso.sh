@@ -11,11 +11,11 @@ if [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
 	echo "usage: $0 <option>"
 	echo "By default the ISO is created in /tmp folder."
 	echo
-	echo "example: $0 /mnt/sda1/porteux.iso"
+	echo "example: $0 /mnt/sda1/slacked.iso"
 	exit
 fi
 
-CDLABEL="PorteuX"
+CDLABEL="Slacked OS"
 
 if [ "$ISONAME" = "" ]; then
 	ISONAME=/tmp/${CDLABEL,,}.iso

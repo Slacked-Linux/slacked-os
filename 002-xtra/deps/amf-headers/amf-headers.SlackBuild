@@ -22,4 +22,4 @@ mkdir -p $PKG/usr/include
 mv ${PRGNAM,,}-${VERSION}/AMF $PKG/usr/include
 
 cd $PKG
-makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/${PRGNAM,,}-${VERSION//[vV]}-noarch-1_porteux.txz
+makepkg ${MAKEPKG_FLAGS} $MODULE_PATH/packages/${PRGNAM,,}-${VERSION//[vV]}-noarch-1_slacked.txz
