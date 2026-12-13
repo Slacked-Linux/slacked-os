@@ -14,3 +14,11 @@ The main version of Slacked Linux, it comes with Firefox ESR browser, and all ot
 
 ### Slacked LXQt
 The lightweight Windows like version of Slacked, it works well on older computers, and is very fast for users needing a more lightweight environment.
+
+## Community 
+
+[Official Matrix Room](https://app.element.io/#/room/#slacked:matrix.org)
+
+## ASCII art of Slacked
+<img width="500" height="200" alt="Screenshot 2026-12-13 3 43 27 PM" src="https://github.com/user-attachments/assets/25a44c7a-9dbf-48cd-a656-a96e37602ea3" />
+
