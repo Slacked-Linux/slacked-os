@@ -25,7 +25,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/boot
-          key: slackware-bootstrap-v1
+          key: slackware-bootstrap-v2
 
       - name: Bootstrap glibc, wget, curl & build tools via raw bash TCP
         run: |
@@ -72,15 +72,24 @@ jobs:
           ldconfig
           update-ca-certificates --fresh || true
 
-          # Verify curl & wget work cleanly before continuing
           curl --version
           wget --version
 
+          # Install complete C/C++ compiler toolchain & headers so glibc/001-core compiles cleanly
           mkdir -p /etc/slackpkg
           echo "https://${HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
           slackpkg -batch=on -default_answer=y update gpg || true
           slackpkg -batch=on -default_answer=y update
-          slackpkg -batch=on -default_answer=y install git bc python3 tar xz binutils gcc make flex bison elfutils cpio
+          slackpkg -batch=on -default_answer=y install \
+            kernel-headers glibc binutils gcc gcc-g++ gmp mpfr libmpc isl \
+            make m4 autoconf automake libtool pkg-config \
+            git bc python3 tar xz flex bison elfutils cpio diffutils patch gawk sed grep
+
+          ldconfig
+
+          # Sanity-check that gcc compiles and links a binary before starting module builds
+          gcc --version
+          echo 'int main(void) { return 0; }' | gcc -x c - -o /tmp/cc_test && /tmp/cc_test && rm -f /tmp/cc_test
 
           if ! command -v getconf >/dev/null 2>&1; then
             printf '#!/bin/sh\n[ "$1" = "LONG_BIT" ] && echo 64 || echo 4\n' > /usr/bin/getconf
