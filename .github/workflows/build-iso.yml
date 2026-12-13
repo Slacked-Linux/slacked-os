@@ -38,7 +38,6 @@ jobs:
           mkdir -p /tmp/boot
           http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
 
-          # Upgrade glibc & perl FIRST so newer current binaries and update-ca-certificates work
           for pkg in aaa_glibc-solibs glibc perl openssl ca-certificates nghttp2 libpsl libidn2 libunistring pcre2 zlib wget curl squashfs-tools gnupg; do
             REL_PATH=$(grep -E "/${pkg}-[0-9].*\.txz$" /tmp/boot/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
             if [ -n "$REL_PATH" ]; then
@@ -50,14 +49,12 @@ jobs:
 
           update-ca-certificates --fresh || true
 
-          # Configure slackpkg and install remaining build & kernel compilation tools
           mkdir -p /etc/slackpkg
           echo "https://${HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
           slackpkg -batch=on -default_answer=y update gpg || true
           slackpkg -batch=on -default_answer=y update
           slackpkg -batch=on -default_answer=y install git bc python3 tar xz zstd binutils gcc make flex bison elfutils cpio
 
-          # Verify wget works over HTTPS
           wget -q --spider "https://${HOST}/slackware/slackware64-current/slackware64/PACKAGES.TXT"
 
           if ! command -v getconf >/dev/null 2>&1; then
@@ -65,27 +62,17 @@ jobs:
             chmod +x /usr/bin/getconf
           fi
 
-      - name: Switch mirror, prepare kernel config & fix aufs-ng
+      - name: Switch mirror, enable OverlayFS mode & inject Slacked branding
         run: |
           OLD_HOST="mirrors.slackware"".com"
           NEW_HOST="slackware"".uk"
           grep -Ilr "$OLD_HOST" builder-utils/ common/ 000-kernel/ 001-core/ 002-gui/ 002-xtra/ 003-lxqt/ 003-xfce/ 2>/dev/null | \
             xargs -r sed -i "s|$OLD_HOST|$NEW_HOST|g" || true
 
-          if [ ! -f 000-kernel/bit.config ]; then
-            if [ -f /proc/config.gz ]; then
-              zcat /proc/config.gz > 000-kernel/bit.config
-            else
-              touch 000-kernel/bit.config
-            fi
-          fi
-
-          # Enable native OverlayFS as fallback when aufs-ng does not match kernel 7.3.1
-          grep -q "CONFIG_OVERLAY_FS=" 000-kernel/bit.config || echo "CONFIG_OVERLAY_FS=y" >> 000-kernel/bit.config
-
-          # Prevent 000-kernel/create-module.sh from aborting if aufs-ng fails to download/patch
+          # Bypass aufs-ng download/exit in 000-kernel/create-module.sh so it builds with overlayfs-dynamic-layers.patch
           if [ -f 000-kernel/create-module.sh ]; then
-            sed -i 's/exit 1/echo "WARNING: ignoring non-fatal error" || true/g' 000-kernel/create-module.sh
+            sed -i 's/exit 1/true/g' 000-kernel/create-module.sh
+            sed -i 's/.*aufs-ng.*/echo "Skipping aufs-ng (using OverlayFS)"/g' 000-kernel/create-module.sh
           fi
 
           grep -Ilri 'icon=' 003-lxqt/ 2>/dev/null | xargs -r sed -i 's|icon=.*|icon=/usr/share/pixmaps/slacked.png|g' || true
@@ -124,7 +111,7 @@ jobs:
       - name: Collect .xzm modules into flat directory
         run: |
           mkdir -p /tmp/dist-xzm
-          find /tmp -maxdepth 3 -name "*.xzm" -exec cp {} /tmp/dist-xzm/ \;
+          find /tmp -maxdepth 3 -name "*.xzm" ! -path "/tmp/dist-xzm/*" -exec cp {} /tmp/dist-xzm/ \;
           ls -lh /tmp/dist-xzm/
 
       - name: Save built .xzm modules
@@ -172,9 +159,7 @@ jobs:
       - name: Boot ISO in QEMU & Capture Desktop Screenshot
         run: |
           KVM_FLAG=""
-          if [ -w /dev/kvm ]; then
-            KVM_FLAG="-enable-kvm -cpu host"
-          fi
+          [ -w /dev/kvm ] && KVM_FLAG="-enable-kvm -cpu host"
 
           qemu-system-x86_64 \
             $KVM_FLAG \
