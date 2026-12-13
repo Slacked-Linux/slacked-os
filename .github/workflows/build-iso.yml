@@ -15,13 +15,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        desktop: [lxqt, xfce]
+        desktop: [xfce]
 
     steps:
       - name: Checkout Slacked OS
         uses: actions/checkout@v5
 
-      - name: Bootstrap glibc, wget & build tools via raw bash TCP
+      - name: Bootstrap glibc, wget, curl & build tools via raw bash TCP
         run: |
           HOST="slackware"".uk"
           BASE="/slackware/slackware64-current/slackware64"
@@ -38,7 +38,7 @@ jobs:
           mkdir -p /tmp/boot
           http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
 
-          for pkg in aaa_glibc-solibs glibc perl openssl ca-certificates nghttp2 libpsl libidn2 libunistring pcre2 zlib wget curl squashfs-tools gnupg; do
+          for pkg in aaa_glibc-solibs glibc perl openssl ca-certificates nghttp2 nghttp3 ngtcp2 brotli libpsl libidn2 libunistring pcre2 zlib zstd wget curl squashfs-tools gnupg; do
             REL_PATH=$(grep -E "/${pkg}-[0-9].*\.txz$" /tmp/boot/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
             if [ -n "$REL_PATH" ]; then
               echo "Bootstrapping $REL_PATH..."
@@ -47,15 +47,18 @@ jobs:
             fi
           done
 
+          ldconfig
           update-ca-certificates --fresh || true
+
+          # Verify curl & wget work cleanly before continuing
+          curl --version
+          wget --version
 
           mkdir -p /etc/slackpkg
           echo "https://${HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
           slackpkg -batch=on -default_answer=y update gpg || true
           slackpkg -batch=on -default_answer=y update
-          slackpkg -batch=on -default_answer=y install git bc python3 tar xz zstd binutils gcc make flex bison elfutils cpio
-
-          wget -q --spider "https://${HOST}/slackware/slackware64-current/slackware64/PACKAGES.TXT"
+          slackpkg -batch=on -default_answer=y install git bc python3 tar xz binutils gcc make flex bison elfutils cpio
 
           if ! command -v getconf >/dev/null 2>&1; then
             printf '#!/bin/sh\n[ "$1" = "LONG_BIT" ] && echo 64 || echo 4\n' > /usr/bin/getconf
@@ -126,7 +129,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        desktop: [lxqt, xfce]
+        desktop: [xfce]
 
     steps:
       - name: Checkout Slacked OS
