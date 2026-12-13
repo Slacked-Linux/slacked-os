@@ -1,4 +1,4 @@
-name: Import PorteuX LXQt Base
+name: Import PorteuX Base
 
 on:
   workflow_dispatch:
@@ -12,15 +12,19 @@ jobs:
     steps:
       - name: Checkout Slacked OS repo
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Clone and copy PorteuX LXQt folders
+      - name: Clone and copy PorteuX LXQt and Xfce folders
         run: |
-          git clone --depth 1 https://github.com tmp-porteux
+          REPO_URL="https://github.com/porteux/porteux"
+          git clone --depth 1 "$REPO_URL" tmp-porteux
           cp -r tmp-porteux/000-kernel \
                 tmp-porteux/001-core \
                 tmp-porteux/002-gui \
                 tmp-porteux/002-xtra \
                 tmp-porteux/003-lxqt \
+                tmp-porteux/003-xfce \
                 tmp-porteux/builder-utils \
                 tmp-porteux/common \
                 tmp-porteux/iso .
@@ -31,5 +35,5 @@ jobs:
           git config user.name "Slacked-Linux"
           git config user.email "actions@github.com"
           git add .
-          git commit -m "Add Slacked OS LXQt base scripts"
+          git commit -m "Add Slacked OS LXQt and Xfce base scripts"
           git push
