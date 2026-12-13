@@ -21,6 +21,12 @@ jobs:
       - name: Checkout Slacked OS
         uses: actions/checkout@v5
 
+      - name: Cache bootstrapped Slackware packages
+        uses: actions/cache@v4
+        with:
+          path: /tmp/boot
+          key: slackware-bootstrap-v1
+
       - name: Bootstrap glibc, wget, curl & build tools via raw bash TCP
         run: |
           HOST="slackware"".uk"
@@ -29,28 +35,37 @@ jobs:
           http_get() {
             local path="$1"
             local out="$2"
-            exec 3<>/dev/tcp/"$HOST"/80
-            printf "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n" "$path" "$HOST" >&3
-            sed '1,/^\r$/d' <&3 > "$out"
-            exec 3<&-
+            for attempt in 1 2 3 4 5; do
+              if exec 3<>/dev/tcp/"$HOST"/80 2>/dev/null; then
+                printf "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n" "$path" "$HOST" >&3
+                sed '1,/^\r$/d' <&3 > "$out"
+                exec 3<&-
+                [ -s "$out" ] && return 0
+              fi
+              echo "Connection hiccup for $path (attempt $attempt/5), retrying in 3s..."
+              sleep 3
+            done
+            return 1
           }
 
           mkdir -p /tmp/boot
-          http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
+          [ -s /tmp/boot/FILE_LIST ] || http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
 
-          # Provide a lightweight run-parts fallback if missing so update-ca-certificates hooks run cleanly
           if ! command -v run-parts >/dev/null 2>&1; then
             printf '#!/bin/sh\nfor f in "$1"/*; do [ -x "$f" ] && "$f"; done\n' > /usr/bin/run-parts
             chmod +x /usr/bin/run-parts
           fi
 
-          # Install glibc, perl, SSL, curl shared libraries (including cyrus-sasl, openldap, nghttp3, ngtcp2), wget & squashfs-tools
           for pkg in aaa_glibc-solibs glibc perl openssl ca-certificates nghttp2 nghttp3 ngtcp2 brotli cyrus-sasl openldap mit-krb5 e2fsprogs keyutils libpsl libidn2 libunistring pcre2 zlib zstd wget curl squashfs-tools gnupg; do
             REL_PATH=$(grep -E "/${pkg}-[0-9].*\.txz$" /tmp/boot/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
             if [ -n "$REL_PATH" ]; then
-              echo "Bootstrapping $REL_PATH..."
-              http_get "${BASE}/${REL_PATH}" "/tmp/boot/$(basename "$REL_PATH")"
-              upgradepkg --install-new "/tmp/boot/$(basename "$REL_PATH")"
+              PKG_FILE="/tmp/boot/$(basename "$REL_PATH")"
+              if [ ! -s "$PKG_FILE" ]; then
+                echo "Downloading $REL_PATH..."
+                http_get "${BASE}/${REL_PATH}" "$PKG_FILE"
+              fi
+              echo "Installing $(basename "$REL_PATH")..."
+              upgradepkg --install-new "$PKG_FILE"
             fi
           done
 
@@ -79,7 +94,6 @@ jobs:
           grep -Ilr "$OLD_HOST" builder-utils/ common/ 000-kernel/ 001-core/ 002-gui/ 002-xtra/ 003-lxqt/ 003-xfce/ 2>/dev/null | \
             xargs -r sed -i "s|$OLD_HOST|$NEW_HOST|g" || true
 
-          # Bypass aufs-ng download/exit in 000-kernel/create-module.sh so it builds with overlayfs-dynamic-layers.patch
           if [ -f 000-kernel/create-module.sh ]; then
             sed -i 's/exit 1/true/g' 000-kernel/create-module.sh
             sed -i 's/.*aufs-ng.*/echo "Skipping aufs-ng (using OverlayFS)"/g' 000-kernel/create-module.sh
