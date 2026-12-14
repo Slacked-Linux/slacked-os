@@ -1,0 +1,120 @@
+name: Fast Slacked OS ISO & Screenshot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-screenshot:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [xfce, lxqt]
+
+    steps:
+      - name: Checkout Slacked OS
+        uses: actions/checkout@v5
+
+      - name: Install ISO, SquashFS & QEMU tools on Ubuntu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools xorriso syslinux isolinux qemu-system-x86 imagemagick netcat-openbsd curl wget tar xz-utils zstd
+
+      - name: Download Slackware binary packages & pack .xzm modules
+        run: |
+          MIRROR="https://slackware.uk"
+          mkdir -p /tmp/pkgs /tmp/iso-work/slacked/base
+          curl -fsSL "${MIRROR}/FILE_LIST" -o /tmp/FILE_LIST
+
+          pack_module() {
+            local mod_name="$1"
+            shift
+            local stage="/tmp/stage-${mod_name}"
+            mkdir -p "$stage"
+
+            for pkg in "$@"; do
+              REL=$(grep -E "/${pkg}-[0-9][^/]*\.txz$" /tmp/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
+              if [ -n "$REL" ]; then
+                FILE="/tmp/pkgs/$(basename "$REL")"
+                [ -f "$FILE" ] || curl -fsSL "${MIRROR}/${REL}" -o "$FILE"
+                tar -xf "$FILE" -C "$stage"
+                if [ -f "$stage/install/doinst.sh" ]; then
+                  (cd "$stage" && sh install/doinst.sh) >/dev/null 2>&1 || true
+                  rm -rf "$stage/install"
+                fi
+              fi
+            done
+
+            mksquashfs "$stage" "/tmp/iso-work/slacked/base/${mod_name}.xzm" -comp zstd -noappend
+          }
+
+          # 000-kernel: precompiled kernel modules & firmware
+          pack_module "000-kernel" kernel-modules kernel-firmware
+
+          # 001-core: essential base system + Slacked branding
+          pack_module "001-core" aaa_base aaa_libraries aaa_glibc-solibs bash coreutils util-linux procps-ng grep sed gawk tar gzip xz zstd findutils shadow sysvinit sysvinit-scripts eudev kmod iproute2 dhcpcd network-scripts wget curl ca-certificates openssl dbus elogind
+
+          # Inject Slacked branding into 001-core
+          mkdir -p /tmp/brand/usr/share/pixmaps /tmp/brand/usr/share/wallpapers
+          [ -f slacked.png ] && cp slacked.png /tmp/brand/usr/share/pixmaps/slacked.png
+          [ -f wallpaper.png ] && cp wallpaper.png /tmp/brand/usr/share/wallpapers/wallpaper.png
+          [ -f wallpaper.jpg ] && cp wallpaper.jpg /tmp/brand/usr/share/wallpapers/wallpaper.jpg
+          unsquashfs -f -d /tmp/brand /tmp/iso-work/slacked/base/001-core.xzm
+          mksquashfs /tmp/brand /tmp/iso-work/slacked/base/001-core.xzm -comp zstd -noappend
+
+          # 002-gui: Xorg + Mesa + fonts + GTK
+          pack_module "002-gui" xorg-server xinit xf86-video-vesa xf86-video-fbdev xf86-input-libinput libinput mesa libdrm libxkbcommon fontconfig freetype dejavu-fonts-ttf gtk+3 gdk-pixbuf2 cairo pango harfbuzz glib2
+
+          # 003-desktop: Xfce or LXQt
+          if [ "${{ matrix.desktop }}" = "xfce" ]; then
+            pack_module "003-xfce" xfce4-session xfwm4 xfdesktop xfce4-panel xfce4-settings thunar xfce4-terminal libxfce4ui libxfce4util xfconf garcon exo tumbler
+          else
+            pack_module "003-lxqt" lxqt-session openbox pcmanfm-qt lxqt-panel lxqt-config qterminal liblxqt libqtxdg kwindowsystem
+          fi
+
+      - name: Assemble Bootable ISO
+        run: |
+          cp -rn iso/* /tmp/iso-work/
+          ls -lh /tmp/iso-work/slacked/base/
+
+          xorriso -as mkisofs \
+            -o "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
+            -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
+            -c boot/syslinux/boot.cat \
+            -b boot/syslinux/isolinux.bin \
+            -no-emul-boot -boot-load-size 4 -boot-info-table \
+            /tmp/iso-work/
+
+      - name: Boot ISO in QEMU & Capture Desktop Screenshots
+        run: |
+          qemu-system-x86_64 \
+            -m 2048 \
+            -smp 2 \
+            -vga std \
+            -vnc :0 \
+            -cdrom "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
+            -boot d \
+            -qmp unix:/tmp/qmp.sock,server,nowait &
+          QEMU_PID=$!
+
+          ELAPSED=0
+          for WAIT in 45 30 30; do
+            sleep $WAIT
+            ELAPSED=$((ELAPSED + WAIT))
+            printf '{"execute":"qmp_capabilities"}\n{"execute":"screendump","arguments":{"filename":"/tmp/screen-%s.ppm"}}\n' "$ELAPSED" | nc -U -w 2 /tmp/qmp.sock || true
+            sleep 2
+            [ -f "/tmp/screen-${ELAPSED}.ppm" ] && convert "/tmp/screen-${ELAPSED}.ppm" "screenshot-${{ matrix.desktop }}-${ELAPSED}s.png"
+          done
+
+          kill $QEMU_PID || true
+
+      - name: Upload ISO & Screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: slacked-${{ matrix.desktop }}-preview
+          path: |
+            slacked-os-${{ matrix.desktop }}-x86_64.iso
+            screenshot-${{ matrix.desktop }}-*.png
