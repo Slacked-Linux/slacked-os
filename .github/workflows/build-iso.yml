@@ -1,225 +1,28 @@
-name: Build Slacked OS ISOs & Screenshots
-
-on:
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  build-modules:
-    runs-on: ubuntu-latest
-    container:
-      image: vbatts/slackware:current
-      options: --privileged
-    strategy:
-      fail-fast: false
-      matrix:
-        desktop: [xfce, lxqt]
-
-    steps:
-      - name: Checkout Slacked OS
-        uses: actions/checkout@v5
-
-      - name: Cache bootstrapped Slackware packages
-        uses: actions/cache@v4
-        with:
-          path: /tmp/boot
-          key: slackware-bootstrap-v2
-
-      - name: Bootstrap glibc, wget, curl & build tools via raw bash TCP
-        run: |
-          HOST="slackware"".uk"
-          BASE="/slackware/slackware64-current/slackware64"
-
-          http_get() {
-            local path="$1"
-            local out="$2"
-            for attempt in 1 2 3 4 5; do
-              if exec 3<>/dev/tcp/"$HOST"/80 2>/dev/null; then
-                printf "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n" "$path" "$HOST" >&3
-                sed '1,/^\r$/d' <&3 > "$out"
-                exec 3<&-
-                [ -s "$out" ] && return 0
-              fi
-              echo "Connection hiccup for $path (attempt $attempt/5), retrying in 3s..."
-              sleep 3
-            done
-            return 1
-          }
-
-          mkdir -p /tmp/boot
-          [ -s /tmp/boot/FILE_LIST ] || http_get "${BASE}/FILE_LIST" /tmp/boot/FILE_LIST
-
-          if ! command -v run-parts >/dev/null 2>&1; then
-            printf '#!/bin/sh\nfor f in "$1"/*; do [ -x "$f" ] && "$f"; done\n' > /usr/bin/run-parts
-            chmod +x /usr/bin/run-parts
-          fi
-
-          for pkg in aaa_glibc-solibs glibc perl openssl ca-certificates nghttp2 nghttp3 ngtcp2 brotli cyrus-sasl openldap mit-krb5 e2fsprogs keyutils libpsl libidn2 libunistring pcre2 zlib zstd wget curl squashfs-tools gnupg; do
-            REL_PATH=$(grep -E "/${pkg}-[0-9].*\.txz$" /tmp/boot/FILE_LIST | awk '{print $NF}' | sed 's|^\./||' | head -n 1)
-            if [ -n "$REL_PATH" ]; then
-              PKG_FILE="/tmp/boot/$(basename "$REL_PATH")"
-              if [ ! -s "$PKG_FILE" ]; then
-                echo "Downloading $REL_PATH..."
-                http_get "${BASE}/${REL_PATH}" "$PKG_FILE"
-              fi
-              echo "Installing $(basename "$REL_PATH")..."
-              upgradepkg --install-new "$PKG_FILE"
-            fi
-          done
-
-          ldconfig
-          update-ca-certificates --fresh || true
-
-          curl --version
-          wget --version
-
-          # Install complete C/C++ compiler toolchain & headers so glibc/001-core compiles cleanly
-          mkdir -p /etc/slackpkg
-          echo "https://${HOST}/slackware/slackware64-current/" > /etc/slackpkg/mirrors
-          slackpkg -batch=on -default_answer=y update gpg || true
-          slackpkg -batch=on -default_answer=y update
-          slackpkg -batch=on -default_answer=y install \
-            kernel-headers glibc binutils gcc gcc-g++ gmp mpfr libmpc isl \
-            make m4 autoconf automake libtool pkg-config \
-            git bc python3 tar xz flex bison elfutils cpio diffutils patch gawk sed grep
-
-          ldconfig
-
-          # Sanity-check that gcc compiles and links a binary before starting module builds
-          gcc --version
-          echo 'int main(void) { return 0; }' | gcc -x c - -o /tmp/cc_test && /tmp/cc_test && rm -f /tmp/cc_test
-
-          if ! command -v getconf >/dev/null 2>&1; then
-            printf '#!/bin/sh\n[ "$1" = "LONG_BIT" ] && echo 64 || echo 4\n' > /usr/bin/getconf
-            chmod +x /usr/bin/getconf
-          fi
-
-      - name: Switch mirror, enable OverlayFS mode & inject Slacked branding
-        run: |
-          OLD_HOST="mirrors.slackware"".com"
-          NEW_HOST="slackware"".uk"
-          grep -Ilr "$OLD_HOST" builder-utils/ common/ 000-kernel/ 001-core/ 002-gui/ 002-xtra/ 003-lxqt/ 003-xfce/ 2>/dev/null | \
-            xargs -r sed -i "s|$OLD_HOST|$NEW_HOST|g" || true
-
-          if [ -f 000-kernel/create-module.sh ]; then
-            sed -i 's/exit 1/true/g' 000-kernel/create-module.sh
-            sed -i 's/.*aufs-ng.*/echo "Skipping aufs-ng (using OverlayFS)"/g' 000-kernel/create-module.sh
-          fi
-
-          grep -Ilri 'icon=' 003-lxqt/ 2>/dev/null | xargs -r sed -i 's|icon=.*|icon=/usr/share/pixmaps/slacked.png|g' || true
-          grep -Ilri 'button-icon' 003-xfce/ 2>/dev/null | xargs -r sed -i 's|value="[^"]*"|value="/usr/share/pixmaps/slacked.png"|g' || true
-
-          if [ -f wallpaper.jpg ] || [ -f wallpaper.png ]; then
-            WALL_FILE=$(ls wallpaper.* | head -n 1)
-            grep -Ilri 'wallpaper=' 003-lxqt/ 2>/dev/null | xargs -r sed -i "s|wallpaper=.*|wallpaper=/usr/share/wallpapers/$WALL_FILE|g" || true
-            grep -Ilri 'last-image' 003-xfce/ 2>/dev/null | xargs -r sed -i "s|value=\"[^\"]*\"|value=\"/usr/share/wallpapers/$WALL_FILE\"|g" || true
-          fi
-
-      - name: Build Slacked OS modules
-        run: |
-          for mod in 000-kernel 001-core 002-gui 002-xtra 003-${{ matrix.desktop }}; do
-            if [ -f "$mod/create-module.sh" ]; then
-              echo "Building $mod..."
-              cd "$mod"
-              bash create-module.sh
-              cd ..
-            fi
-          done
-
-      - name: Pack slacked.png & wallpaper into 001-core.xzm
-        run: |
-          CORE_XZM=$(find /tmp -name "001-core*.xzm" | head -n 1)
-          if [ -n "$CORE_XZM" ]; then
-            mkdir -p /tmp/core-extract/usr/share/pixmaps /tmp/core-extract/usr/share/wallpapers
-            [ -f slacked.png ] && cp slacked.png /tmp/core-extract/usr/share/pixmaps/slacked.png
-            [ -f wallpaper.jpg ] && cp wallpaper.jpg /tmp/core-extract/usr/share/wallpapers/wallpaper.jpg
-            [ -f wallpaper.png ] && cp wallpaper.png /tmp/core-extract/usr/share/wallpapers/wallpaper.png
-            unsquashfs -f -d /tmp/core-extract "$CORE_XZM"
-            mksquashfs /tmp/core-extract "${CORE_XZM}.new" -comp zstd -noappend
-            mv "${CORE_XZM}.new" "$CORE_XZM"
-          fi
-
-      - name: Collect .xzm modules into flat directory
-        run: |
-          mkdir -p /tmp/dist-xzm
-          find /tmp -maxdepth 3 -name "*.xzm" ! -path "/tmp/dist-xzm/*" -exec cp {} /tmp/dist-xzm/ \;
-          ls -lh /tmp/dist-xzm/
-
-      - name: Save built .xzm modules
-        uses: actions/upload-artifact@v4
-        with:
-          name: modules-${{ matrix.desktop }}
-          path: /tmp/dist-xzm/*.xzm
-
-  package-and-screenshot:
-    needs: build-modules
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        desktop: [xfce, lxqt]
-
-    steps:
-      - name: Checkout Slacked OS
-        uses: actions/checkout@v5
-
-      - name: Download built .xzm modules
-        uses: actions/download-artifact@v4
-        with:
-          name: modules-${{ matrix.desktop }}
-          path: build-iso/slacked/base
-
-      - name: Install ISO & QEMU screenshot tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xorriso syslinux isolinux qemu-system-x86 imagemagick netcat-openbsd
-
-      - name: Assemble Bootable ISO
+      - name: Assemble Dual BIOS + UEFI Bootable ISO
         run: |
           mkdir -p build-iso/slacked/base
           cp -r iso/* build-iso/
           ls -lh build-iso/slacked/base/
-          xorriso -as mkisofs \
-            -o "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
-            -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
-            -c boot/syslinux/boot.cat \
-            -b boot/syslinux/isolinux.bin \
-            -no-emul-boot -boot-load-size 4 -boot-info-table \
-            build-iso/
 
-      - name: Boot ISO in QEMU & Capture Desktop Screenshot
-        run: |
-          KVM_FLAG=""
-          [ -w /dev/kvm ] && KVM_FLAG="-enable-kvm -cpu host"
-
-          qemu-system-x86_64 \
-            $KVM_FLAG \
-            -m 2048 \
-            -smp 2 \
-            -vga std \
-            -vnc :0 \
-            -cdrom "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
-            -boot d \
-            -qmp unix:/tmp/qmp.sock,server,nowait &
-          QEMU_PID=$!
-
-          sleep 120
-
-          printf '{"execute":"qmp_capabilities"}\n{"execute":"screendump","arguments":{"filename":"/tmp/screen.ppm"}}\n' | nc -U -w 2 /tmp/qmp.sock
-          sleep 2
-
-          convert /tmp/screen.ppm "screenshot-${{ matrix.desktop }}.png"
-          identify "screenshot-${{ matrix.desktop }}.png"
-
-          kill $QEMU_PID || true
-
-      - name: Upload ISO & Screenshot to Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1-preview
-          name: Slacked OS v0.1 Preview
-          files: |
-            slacked-os-${{ matrix.desktop }}-x86_64.iso
-            screenshot-${{ matrix.desktop }}.png
+          EFI_IMG=$(find build-iso -maxdepth 3 \( -name "efiboot.img" -o -name "efi.img" \) | head -n 1 | sed 's|^build-iso/||')
+          if [ -n "$EFI_IMG" ]; then
+            echo "Found EFI boot image: $EFI_IMG"
+            xorriso -as mkisofs \
+              -o "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
+              -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
+              -c boot/syslinux/boot.cat \
+              -b boot/syslinux/isolinux.bin \
+              -no-emul-boot -boot-load-size 4 -boot-info-table \
+              -eltorito-alt-boot \
+              -e "$EFI_IMG" \
+              -no-emul-boot -isohybrid-gpt-basdat \
+              build-iso/
+          else
+            xorriso -as mkisofs \
+              -o "slacked-os-${{ matrix.desktop }}-x86_64.iso" \
+              -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
+              -c boot/syslinux/boot.cat \
+              -b boot/syslinux/isolinux.bin \
+              -no-emul-boot -boot-load-size 4 -boot-info-table \
+              build-iso/
+          fi
