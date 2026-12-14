@@ -9,10 +9,10 @@ Since Slacked Linux is based off Slackware Linux, Slacked uses the exact same co
 # Choosing your OS
 **Slacked Linux users 2 different desktop environments:**
 
-### Slacked Xfce
+### Slacked Xfce (567 MB)
 The main version of Slacked Linux, it comes with Firefox ESR browser, and all other normal Xfce apps, mainly for newer computers.
 
-### Slacked LXQt
+### Slacked LXQt (557 MB)
 The lightweight Windows like version of Slacked, it works well on older computers, and is very fast for users needing a more lightweight environment.
 
 ## Community 
